@@ -1,0 +1,14 @@
+//KONTOAUSZPR PROC MONAT=
+//*
+//* Wiederverwendbares Verfahren: erstellt und druckt die
+//* Kontoauszuege fuer den uebergebenen Abrechnungsmonat. Wird von
+//* ABRECHNUNGSLAUF.jcl in STEP030 als PROC=KONTOAUSZPR aufgerufen.
+//*
+//STEP01   EXEC PGM=REPORTPROG
+//STEPLIB  DD DSN=TSPK.KERNBANK.LOADLIB,DISP=SHR
+//AUSZUG   DD DSN=TSPK.KONTOAUSZUEGE.PRINT.&MONAT,
+//         DISP=(NEW,CATLG,DELETE),
+//         SPACE=(CYL,(5,2),RLSE),
+//         DCB=(RECFM=FB,LRECL=133,BLKSIZE=13300)
+//SYSOUT   DD SYSOUT=*
+//         PEND

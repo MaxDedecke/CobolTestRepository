@@ -1,0 +1,95 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. LEGACYKONV.
+       AUTHOR. TESTSPARKASSE-IT.
+      *
+      * Konvertiert Altdatensätze (LEGACY-SATZ.cpy) aus dem
+      * Vorgängersystem in das aktuelle Kontodatenformat. Historisch
+      * gewachsener Code im alten GO-TO-Stil, wie er in realen
+      * Migrationsprogrammen häufig noch vorkommt. Demonstriert
+      * REDEFINES (satzartabhängige Feldinterpretation),
+      * PERFORM ... THRU und GO TO ... DEPENDING ON.
+      *
+       DATE-WRITTEN. 2026-02-10.
+
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+           COPY "LOG-DATA.cpy" REPLACING LK-LOG-DATA BY WS-LOG-DATA.
+           COPY "LEGACY-SATZ.cpy".
+
+       01  WS-STEUERUNG.
+           05  WS-VERZWEIGUNGS-INDEX    PIC 9(01) VALUE 0.
+           05  WS-KONVERTIERTER-BETRAG  PIC S9(07)V99 COMP-3.
+           05  WS-KONVERTIERTES-DATUM   PIC 9(08).
+
+       PROCEDURE DIVISION.
+
+       000-START.
+           MOVE "INFO " TO WS-LOG-LEVEL.
+           MOVE "LEGACYKNV" TO WS-LOG-SENDER.
+           MOVE "LEGACYKONV START" TO WS-LOG-MSG.
+           CALL "LOGGER" USING WS-LOG-DATA.
+
+           MOVE "B" TO LEGACY-SATZART.
+           MOVE "1234567890" TO LEGACY-KONTO-NR.
+           MOVE "+0012345" TO LEGACY-ROHFELD.
+
+           PERFORM 100-SATZART-PRÜFEN THRU 100-SATZART-PRÜFEN-ENDE.
+
+           EVALUATE TRUE
+               WHEN LEGACY-SATZ-BETRAG MOVE 1 TO WS-VERZWEIGUNGS-INDEX
+               WHEN LEGACY-SATZ-DATUM  MOVE 2 TO WS-VERZWEIGUNGS-INDEX
+               WHEN LEGACY-SATZ-TEXT   MOVE 3 TO WS-VERZWEIGUNGS-INDEX
+               WHEN OTHER              MOVE 9 TO WS-VERZWEIGUNGS-INDEX
+           END-EVALUATE.
+
+           GO TO 200-BETRAG-KONVERTIEREN
+                 300-DATUM-KONVERTIEREN
+                 400-TEXT-KONVERTIEREN
+               DEPENDING ON WS-VERZWEIGUNGS-INDEX.
+
+           GO TO 900-FEHLERBEHANDLUNG.
+
+       100-SATZART-PRÜFEN.
+           IF LEGACY-SATZART = SPACES
+               MOVE "ERROR" TO WS-LOG-LEVEL
+               MOVE "LEGACY-SATZART FEHLT" TO WS-LOG-MSG
+               CALL "LOGGER" USING WS-LOG-DATA
+           END-IF.
+       100-SATZART-PRÜFEN-ENDE.
+           EXIT.
+
+       200-BETRAG-KONVERTIEREN.
+           MOVE LR-BETRAG-WERT TO WS-KONVERTIERTER-BETRAG.
+           IF LR-BETRAG-VORZEICHEN = "-"
+               COMPUTE WS-KONVERTIERTER-BETRAG =
+                   WS-KONVERTIERTER-BETRAG * -1
+           END-IF.
+           MOVE 1 TO LEGACY-VERARBEITUNGS-KZ.
+           GO TO 800-ABSCHLUSS.
+
+       300-DATUM-KONVERTIEREN.
+           COMPUTE WS-KONVERTIERTES-DATUM =
+               (LR-DATUM-JAHR * 10000) + (LR-DATUM-MONAT * 100)
+               + LR-DATUM-TAG.
+           MOVE 1 TO LEGACY-VERARBEITUNGS-KZ.
+           GO TO 800-ABSCHLUSS.
+
+       400-TEXT-KONVERTIEREN.
+           MOVE "INFO " TO WS-LOG-LEVEL.
+           MOVE "TEXTSATZ - KEINE KONVERTIERUNG NÖTIG" TO WS-LOG-MSG.
+           CALL "LOGGER" USING WS-LOG-DATA.
+           MOVE 1 TO LEGACY-VERARBEITUNGS-KZ.
+           GO TO 800-ABSCHLUSS.
+
+       800-ABSCHLUSS.
+           MOVE "INFO " TO WS-LOG-LEVEL.
+           MOVE "LEGACYKONV BEENDET" TO WS-LOG-MSG.
+           CALL "LOGGER" USING WS-LOG-DATA.
+           GOBACK.
+
+       900-FEHLERBEHANDLUNG.
+           MOVE 9 TO LEGACY-VERARBEITUNGS-KZ.
+           MOVE "ERROR" TO WS-LOG-LEVEL.
+           MOVE "UNBEKANNTE SATZART BEI KONVERTIERUNG" TO WS-LOG-MSG.
+           CALL "LOGGER" USING WS-LOG-DATA.
+           GOBACK.
